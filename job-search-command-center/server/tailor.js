@@ -16,6 +16,7 @@ export function findInventions(text, profile, { allowNames = [], allowText = '',
   const have = skillsYouHave(profile);
   for (const k of keywordsIn(allowText)) have.add(k); // the user's own words count as evidence
   for (const k of keywordsIn(allowKeywordsFrom)) have.add(k);
+  for (const k of keywordsIn(allowNames.join('\n'))) have.add(k); // job title/company words (e.g. "Registered Nurse" as a role name) are not skill claims
   for (const k of keywordsIn(text)) if (!have.has(k)) issues.push(`mentions "${k}", which is not in the profile`);
   const knownNumbers = new Set(
     [...`${profileText(profile)}\n${allowText}`.matchAll(/\d[\d,.]*%?/g)]

@@ -30,7 +30,7 @@ test('tailoring never adds a skill the profile does not have', () => {
 test('dbt is skipped for the Northwind job and reported as skipped', () => {
   const { resume, notes } = tailorDeterministic(profile, job('nw-1'));
   assert.ok(!resume.skills.includes('dbt'));
-  assert.deepEqual(notes.skipped, ['dbt']);
+  assert.deepEqual(notes.skipped, ['dbt', 'Communication']); // in the posting, not evidenced by the profile
   assert.match(resume.summary, /Strengths include .*experimentation/);
 });
 

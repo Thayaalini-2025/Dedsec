@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.JSC_STORE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jsc-')), 'store.json');
-const { scoreJob, withMatch, keywordsIn, yearsOfExperience } = await import('../server/match.js');
+const { scoreJob, withMatch, keywordsIn, yearsOfExperience, skillsYouHave } = await import('../server/match.js');
 const { sample } = await import('../server/jobs/sources.js');
 const { extractText, parseResume } = await import('../server/parse.js');
 const { createApp } = await import('../server/app.js');
@@ -19,16 +19,45 @@ test('keywords come from a vocabulary and only match whole words', () => {
   assert.deepEqual(keywordsIn('We love R&D and javascript'), ['JavaScript']);
 });
 
+test('the vocabulary covers non-analytics domains without false positives', () => {
+  assert.ok(keywordsIn('Run paid search, email marketing and SEO for our campaigns').includes('SEO'));
+  assert.ok(keywordsIn('Curriculum design, lesson planning and classroom management').includes('Curriculum development'));
+  assert.ok(keywordsIn('Provided patient care as a registered nurse').includes('Nursing'));
+  assert.ok(keywordsIn('Owned the supply chain, inventory and vendor relationships').includes('Supply chain'));
+  assert.ok(keywordsIn('Accounts payable, payroll and financial reporting').includes('Accounts payable/receivable'));
+  assert.ok(keywordsIn('Recruiting, onboarding and employee relations').includes('Recruiting'));
+  // traps: common words must not count as tools or skills
+  assert.deepEqual(keywordsIn('Lean on me while I take an rn break; the word spread'), []);
+  assert.ok(!keywordsIn('Continuous improvement with Six Sigma').includes('Lean'));
+  assert.ok(keywordsIn('Improved processes with Six Sigma').includes('Process improvement'));
+});
+
+test('implied skills count as yours (nursing implies patient care)', () => {
+  const p = { skills: ['Registered nursing'], summary: '', experience: [{ title: 'Nurse', company: 'Clinic', bullets: [] }] };
+  assert.ok(skillsYouHave(p).has('Patient care'));
+});
+
 test('years of experience are counted from resume dates without double counting', () => {
   assert.equal(yearsOfExperience({ experience: [{ start: '2019', end: '2022' }, { start: '2022', end: 'Present' }] }, 2026), 7);
   assert.equal(yearsOfExperience({ experience: [{ start: '2020', end: '2024' }, { start: '2021', end: '2023' }] }, 2026), 4);
+});
+
+test('the experience requirement skips company intro numbers and caps at 15', () => {
+  const m = scoreJob(job('foothills-1'), profile, 2026);
+  assert.doesNotMatch(m.reason, /asks (?:1[6-9]|[2-9]\d)\+/); // never asks 16+ years
+  const noReqIntro = {
+    ...job('cedar-1'),
+    description: 'For 25 years, we have served the community. Join our team of 100 people who care.',
+  };
+  const scored = scoreJob(noReqIntro, profile, 2026);
+  assert.doesNotMatch(scored.reason, /asks \d+\+ years/); // intro numbers are not a requirement
 });
 
 test('the strongest sample match is explained honestly', () => {
   const m = scoreJob(job('nw-1'), profile, 2026);
   assert.ok(m.score >= 80, `score ${m.score}`);
   assert.ok(m.matched.includes('SQL') && m.matched.includes('A/B testing'));
-  assert.deepEqual(m.missing, ['dbt']); // in the posting, not in the profile, so never claimed
+  assert.deepEqual(m.missing, ['dbt', 'Communication']); // in the posting, not in the profile, so never claimed
   assert.match(m.reason, /keywords found in your profile/);
 });
 
