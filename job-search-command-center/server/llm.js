@@ -17,7 +17,11 @@ export async function chat(messages, { json = false, temperature = 0.3, fetchFn 
       ...(json && { response_format: { type: 'json_object' } }),
     }),
   });
-  if (!r.ok) throw new Error(`LLM request failed (HTTP ${r.status})`);
+  if (!r.ok) {
+    // Providers name the real problem in the body (unknown model, bad path, invalid key); surface it.
+    const body = await r.text().catch(() => '');
+    throw new Error(`LLM request failed (HTTP ${r.status})${body ? `: ${body.slice(0, 300)}` : ''}`);
+  }
   const data = await r.json();
   const text = data.choices?.[0]?.message?.content;
   if (!text) throw new Error('LLM returned no content');

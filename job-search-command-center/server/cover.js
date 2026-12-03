@@ -83,7 +83,9 @@ async function coverLlm(profile, job, opts) {
   ]);
   if (!raw) return null;
   const text = raw.trim();
-  const issues = findInventions(text, profile, { allowNames: [job.company, job.title] });
+  // The job description only justifies naming skills the posting asks for; numbers and employers
+  // in the letter must still come from the profile (see findInventions' allowKeywordsFrom).
+  const issues = findInventions(text, profile, { allowNames: [job.company, job.title], allowKeywordsFrom: job.description.slice(0, 2500) });
   const n = wordCount(text);
   if (issues.length) return { rejected: `it ${issues[0]}` };
   const bad = (opts.banned || []).find(w => new RegExp(`\\b${w}\\b`, 'i').test(text));
