@@ -1,7 +1,7 @@
 import { $, $$, refreshSummary } from './lib.js';
 import * as views from './views.js';
 
-const titles = { workspace: 'Workspace', profile: 'Profile', shortlist: 'Shortlist', review: 'Review queue', apps: 'Applications', learned: 'What I’ve learned' };
+const titles = { workspace: 'Workspace', dashboard: 'Dashboard', profile: 'Profile', shortlist: 'Shortlist', review: 'Review queue', apps: 'Applications', alerts: 'Alerts', learned: 'What I’ve learned' };
 
 export async function go(v) {
   $$('.view').forEach(e => e.classList.toggle('on', e.id === v));

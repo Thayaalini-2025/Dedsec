@@ -12,14 +12,15 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 4. **Prepare**: tailored resume, cover letter and form answers for each *Interested* job.
 5. **Review**: *Approve*, *Request changes* (with a note), or *Cancel*, repeated until happy. Every version is kept.
 6. **Submit**: an application sheet with copy buttons and a link to the real form. You submit it yourself.
-7. **Track**: approved applications are logged with links, date and stage.
+7. **Track**: approved applications are logged with links, date and stage. A **Dashboard** shows applications sent, response rate and stage counts; scheduled **Alerts** re-run your search on a timer and list new matches.
 
 ## Principles
 
-- **Nothing is sent without explicit approval.** There is no auto-submit anywhere.
+- **Nothing is sent without explicit approval.** There is no auto-submit anywhere. Scheduled searches only *collect* postings; alerts never contact anyone.
 - **Never invent facts.** Generated text may only use facts from the profile, saved stories and answers you gave. Keywords are added only where they truthfully apply, and every change is shown as a diff with its source.
 - **Show what it learned**, and let you edit or delete any of it.
 - **Minimal data.** Single user, stored locally in one JSON file you can delete from the UI. No sensitive categories are collected.
+- **Polite scheduling.** The alert scheduler checks every 10 minutes but only re-runs the search when the chosen interval has elapsed — no heavy polling of the job APIs.
 
 ## Feature status
 
@@ -34,6 +35,8 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 | 7 | Application form assistance | Basic: application sheet, copy buttons, link to the form | ✅ |
 | 8 | Learning memory | Basic: Q&A bank, stories, style rules, plus a "What I've learned" page to edit or delete | ✅ |
 | 9 | Application tracking + CSV export | Auto-logged on approval, one-click stage, reply, notes, days idle, table + board, CSV | ✅ |
+| 10 | Scheduled searches + alerts | Turn on a schedule (6 h – weekly), the server re-runs your search and collects never-seen postings as alert cards | ✅ |
+| 11 | Dashboard | Applications sent, response rate, stage counts, median days idle, pipeline context, top shortlist matches | ✅ |
 
 Each feature lands as one commit (see `git log`).
 

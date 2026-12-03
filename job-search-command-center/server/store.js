@@ -17,6 +17,9 @@ const empty = () => ({
   drafts: [], // prepared applications (resume + cover letter + answers, with versions)
   applications: [], // approved + logged
   memory: { stories: [], qa: [], styleRules: [], notes: [] },
+  schedule: null, // created on first use by alerts.js (feature 3)
+  alerts: [], // new matches found by scheduled searches, newest first
+  knownJobIds: [], // every job id any search has returned, so an alert only fires once per posting
 });
 
 // Session handling: app.js wraps each request in runWithSession(id, ...), and get()/save() use that id.
@@ -28,6 +31,7 @@ const currentId = () => als.getStore() || null;
 const fileFor = id => (id ? path.join(sessionsDir, `${id}.json`) : file);
 
 const dbs = new Map(); // session id -> that visitor's data
+export const allSessions = dbs; // read by the scheduler loop in app.js
 function load() {
   const id = currentId();
   if (dbs.has(id)) return dbs.get(id);

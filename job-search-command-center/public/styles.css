@@ -156,3 +156,12 @@ input.note{min-width:160px;margin:0}
 .ws-empty{color:var(--muted);font-size:14px;padding:40px 0;text-align:center}
 .ws-note{font-size:12px;color:var(--muted);margin-top:14px}
 @media(max-width:1100px){.ws{grid-template-columns:1fr}.ws-panel{position:static}}
+
+/* Dashboard stage bars (feature 5) */
+.pane .r{display:grid;gap:6px;margin-top:12px}
+.pane .rl{display:flex;justify-content:space-between;font-size:13px}
+.pane .rl b{font-weight:500;color:var(--ink)}
+.pane .track{height:6px;background:var(--accent-soft);border-radius:99px;overflow:hidden}
+.pane .fill{height:100%;border-radius:99px;background:var(--muted)}
+.pane .fill.good{background:var(--ok)}
+.pane .fill.no{background:var(--warn)}
