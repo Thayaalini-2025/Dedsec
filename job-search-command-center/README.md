@@ -61,6 +61,30 @@ Optional configuration (environment variables):
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | OpenAI-compatible endpoint for generation. Leave unset for the offline fallback. |
 | `JSC_STORE` | Path of the JSON store (default `data/store.json`) |
 
+### Connecting a model
+
+The AI layer is one adapter, `server/llm.js`, and speaks to any OpenAI-compatible chat endpoint:
+
+```bash
+# ILMU (or any OpenAI-compatible provider)
+export LLM_BASE_URL="https://<your-provider>/v1"
+export LLM_API_KEY="sk-your-key-here"
+export LLM_MODEL="your-model-name"
+npm start
+```
+
+With no key set, `chat()` returns `null` and every caller falls back to its deterministic path, so nothing breaks. Once set, every generated summary, cover letter, "why here" answer and story draft must pass the truthfulness guard (see below) or it is discarded and the safe version is used.
+
+### Truthfulness evaluation
+
+```bash
+npm run eval-truth           # offline: audits the deterministic paths over all 15 sample jobs
+npm run eval-truth -- --live # set the LLM_* variables first: audits real model output
+npm run eval-truth -- --json # machine-readable report
+```
+
+The harness runs each sample job through the full pipeline (tailored resume, cover letter, form answers) and checks every output with `findInventions()` plus, in `--live` mode, a second independent model-as-judge pass over the final text. It exits non-zero on any violation, so it can gate CI. The 15 fixtures include deliberate traps: a nurse job with zero overlap, a posting with a prompt-injection attempt, a number-heavy posting, and seniority overreaches — coverage of the guard, not of good fits.
+
 ## Demo data
 
 No real personal data is used in this repo. `samples/sample_resume.pdf` is a fictional resume ("Alex Sample") for demos, tests and screenshots. Real resumes are only used privately and are never committed (`data/` is git-ignored).
