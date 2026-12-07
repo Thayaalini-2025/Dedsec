@@ -2,7 +2,7 @@ import { $, $$, esc, toast, api, refreshSummary } from '../lib.js';
 
 const MODES = [['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onsite', 'Onsite']];
 const LEVELS = [['junior', 'Junior'], ['mid', 'Mid'], ['senior', 'Senior'], ['lead', 'Lead'], ['director', 'Director']];
-const SRC = { remotive: 'Remotive', arbeitnow: 'Arbeitnow', themuse: 'The Muse', sample: 'Sample feed' };
+const SRC = { remotive: 'Remotive', arbeitnow: 'Arbeitnow', jobicy: 'Jobicy', sample: 'Sample feed' };
 
 const money = s => (s ? `$${Math.round(s.min / 1000)}–${Math.round(s.max / 1000)}k` : 'Salary not listed');
 
@@ -114,7 +114,7 @@ export async function shortlist(el, ctx) {
       await api('/filters', { method: 'PUT', json: readFilters() });
       const r = await api('/search', { method: 'POST' });
       renderJobs(r.jobs);
-      $('#sstat').textContent = r.status.map(s => s.ok ? `${s.name}: ${s.count}` : `${s.name}: unavailable`).join(' · ');
+      $('#sstat').textContent = r.status.map(s => s.ok ? `${s.name}: ${s.count}` : `${s.name}: unavailable (${s.error || 'failed'})`).join(' · ');
       toast(`${r.jobs.length} job${r.jobs.length === 1 ? '' : 's'} found.`);
       refreshSummary();
     } catch (e) { toast(e.message); }

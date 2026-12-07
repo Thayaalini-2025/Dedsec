@@ -6,7 +6,7 @@ import path from 'node:path';
 
 process.env.JSC_STORE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jsc-')), 'store.json');
 const { parseSalary, htmlToText, detectSeniority, detectWorkMode } = await import('../server/jobs/normalize.js');
-const { remotive, arbeitnow, themuse, sample } = await import('../server/jobs/sources.js');
+const { remotive, arbeitnow, jobicy, sample } = await import('../server/jobs/sources.js');
 const { searchJobs, rejectReason, deriveQuery } = await import('../server/jobs/search.js');
 const { createApp } = await import('../server/app.js');
 
@@ -20,7 +20,7 @@ const fakeFetch = map => async url => {
 };
 const REMOTIVE = { jobs: [{ id: 7, url: 'https://remotive.com/j/7', title: 'Senior Data Analyst', company_name: 'Acme', category: 'Data', tags: ['sql'], publication_date: '2026-11-30T00:00:00', candidate_required_location: 'Canada', salary: '$90k - $110k', description: '<p>Own <b>SQL</b> reporting.</p><ul><li>Dashboards</li></ul>' }] };
 const ARBEIT = { data: [{ slug: 'a-1', company_name: 'Beta GmbH', title: 'Data Analyst (m/w/d)', description: '<p>Analyse data.</p>', remote: true, url: 'https://arbeitnow.com/a-1', tags: ['analytics'], location: 'Berlin', created_at: 1764460800 }] };
-const MUSE = { results: [{ id: 9, name: 'Business Analyst', contents: '<p>Hybrid role in Calgary.</p>', locations: [{ name: 'Calgary, Canada' }], company: { name: 'Gamma' }, refs: { landing_page: 'https://themuse.com/9' }, publication_date: '2026-11-29', categories: [{ name: 'Data' }] }] };
+const JOBICY = { jobs: [{ id: 167782, url: 'https://jobicy.com/jobs/167782-business-analyst', jobTitle: 'Business Analyst', companyName: 'Gamma', jobGeo: 'Canada', jobIndustry: ['Data'], jobType: ['Full-Time'], jobLevel: 'Mid', pubDate: '2026-11-29T10:00:00+00:00', jobDescription: '<p>Hybrid-friendly remote role.</p>' }] };
 
 test('parseSalary handles common formats and ignores nonsense', () => {
   assert.deepEqual(parseSalary('$105–125k'), { min: 105000, max: 125000, text: '$105–125k' });
@@ -51,9 +51,12 @@ test('each adapter maps its API shape to the common job shape', async () => {
   const [a] = await arbeitnow.fetch({}, fakeFetch({ arbeitnow: ARBEIT }));
   assert.equal(a.workMode, 'remote');
   assert.equal(a.postedAt.slice(0, 4), '2025');
-  const [m] = await themuse.fetch({}, fakeFetch({ themuse: MUSE }));
+  const [m] = await jobicy.fetch({}, fakeFetch({ jobicy: JOBICY }));
   assert.equal(m.company, 'Gamma');
-  assert.equal(m.workMode, 'hybrid');
+  assert.equal(m.workMode, 'remote');
+  assert.equal(m.location, 'Canada');
+  assert.deepEqual(m.tags, ['Data', 'Full-Time']);
+  assert.match(m.url, /jobicy\.com/);
   assert.ok((await sample.fetch()).length >= 8);
 });
 
@@ -79,13 +82,13 @@ test('query is derived from the latest job title without seniority words', () =>
 });
 
 test('one failing source does not break the search; duplicates are merged', async () => {
-  const fetchFn = fakeFetch({ 'remotive.com': REMOTIVE, arbeitnow: new Error('HTTP 503'), themuse: MUSE });
-  const out = await searchJobs({ experience: [{ title: 'Analyst' }] }, {}, { fetchFn, sources: [remotive, arbeitnow, themuse] });
+  const fetchFn = fakeFetch({ 'remotive.com': REMOTIVE, arbeitnow: new Error('HTTP 503'), jobicy: JOBICY });
+  const out = await searchJobs({ experience: [{ title: 'Analyst' }] }, {}, { fetchFn, sources: [remotive, arbeitnow, jobicy] });
   const st = Object.fromEntries(out.status.map(s => [s.name, s]));
   assert.equal(st.Arbeitnow.ok, false);
   assert.equal(st.Remotive.ok, true);
   assert.ok(out.jobs.some(j => j.source === 'remotive'));
-  assert.ok(out.jobs.some(j => j.source === 'themuse'));
+  assert.ok(out.jobs.some(j => j.source === 'jobicy'));
   assert.ok(out.jobs.every(j => j.url));
   assert.equal(new Set(out.jobs.map(j => `${j.company}${j.title}`)).size, out.jobs.length);
 });
@@ -102,6 +105,24 @@ test('real searches leave out the fictional sample feed unless SAMPLE_JOBS=on', 
     process.env.SAMPLE_JOBS = 'on';
     assert.deepEqual(names(await searchJobs(profile, {}, { fetchFn, sources: [remotive] })), ['Remotive', 'Sample feed']);
   } finally { delete process.env.SAMPLE_JOBS; }
+});
+
+test('sample jobs never mix into live results; they only fill in when live fails', async () => {
+  const profile = { experience: [{ title: 'Analyst' }] };
+  // a live source answered -> no samples, even if that source returned few jobs
+  const live = await searchJobs(profile, {}, { fetchFn: fakeFetch({ 'remotive.com': REMOTIVE }), sources: [remotive] });
+  assert.ok(live.jobs.length > 0);
+  assert.ok(live.jobs.every(j => j.source !== 'sample'));
+  // every live source failed -> sample feed steps in
+  const dead = await searchJobs(profile, {}, { fetchFn: fakeFetch({ 'remotive.com': new Error('HTTP 500') }), sources: [remotive] });
+  assert.ok(dead.jobs.some(j => j.source === 'sample'));
+  assert.ok(dead.status.some(s => s.name === 'Sample feed' && s.fallback));
+  // live sources returned zero jobs -> still no samples (a quiet market is not a failure)
+  const empty = await searchJobs(profile, {}, { fetchFn: fakeFetch({ 'remotive.com': { jobs: [] } }), sources: [remotive] });
+  assert.ok(empty.jobs.every(j => j.source !== 'sample'));
+  // no sources configured at all -> sample-only demo mode (no network needed)
+  const demo = await searchJobs(profile, {}, { fetchFn: async () => { throw new Error('no network'); }, sources: [] });
+  assert.ok(demo.jobs.some(j => j.source === 'sample'));
 });
 
 test('search API requires a profile, saves filters and keeps Interested jobs', async () => {

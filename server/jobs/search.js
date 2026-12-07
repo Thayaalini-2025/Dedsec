@@ -53,19 +53,27 @@ export function dedupe(jobs) {
   return [...seen.values()];
 }
 
-// Real postings only by default. The fictional sample feed (example.com links) is opt-in with SAMPLE_JOBS=on,
-// e.g. for offline development, and is also used when no live source is given (tests).
+// Real postings only by default. The fictional sample feed (example.com links) is opt-in with
+// SAMPLE_JOBS=on, e.g. for offline development, and otherwise appears only as a fallback when
+// no live source is configured or every configured source fails.
 export async function searchJobs(profile, filters = {}, { fetchFn = fetch, sources = LIVE, withSample = process.env.SAMPLE_JOBS === 'on' } = {}) {
   const query = deriveQuery(profile, filters);
   const terms = queryTerms(query);
-  const list = withSample || !sources.length ? [...sources, sample] : sources;
-  const settled = await Promise.allSettled(list.map(s => s.fetch({ query }, fetchFn)));
+  const settled = await Promise.allSettled(sources.map(s => s.fetch({ query }, fetchFn)));
   const status = [];
   let all = [];
   settled.forEach((r, i) => {
-    if (r.status === 'fulfilled') { all.push(...r.value); status.push({ name: list[i].name, ok: true, count: r.value.length }); }
-    else status.push({ name: list[i].name, ok: false, error: String(r.reason?.message || r.reason).slice(0, 120) });
+    if (r.status === 'fulfilled') { all.push(...r.value); status.push({ name: sources[i].name, ok: true, count: r.value.length }); }
+    else status.push({ name: sources[i].name, ok: false, error: String(r.reason?.message || r.reason).slice(0, 120) });
   });
+  // The sample feed is a fallback, never a mix-in: real jobs win whenever any live
+  // source answers. Besides an explicit SAMPLE_JOBS=on, samples appear only with no
+  // sources configured or when they all fail, so fake jobs never pollute real results.
+  if (withSample || !sources.length || (all.length === 0 && status.some(s => !s.ok))) {
+    const r = await sample.fetch({ query }, fetchFn);
+    all.push(...r);
+    status.push({ name: sample.name, ok: true, count: r.length, fallback: true });
+  }
   const jobs = dedupe(all).filter(j => j.title && j.url && !rejectReason(j, filters, terms));
   return { query, jobs, status, total: all.length };
 }

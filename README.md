@@ -29,7 +29,7 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 | # | Feature | Level built | Status |
 |---|---------|-------------|--------|
 | 1 | Resume upload and profile (PDF/DOCX) | Parse, check and correct | ✅ |
-| 2 | Automated job search with filters | Remotive, Arbeitnow, The Muse (+ optional fictional sample feed) | ✅ |
+| 2 | Automated job search with filters | Remotive, Arbeitnow, Jobicy (+ optional fictional sample feed) | ✅ |
 | 3 | Shortlist with match score | Explainable deterministic score, one-click decisions, keyboard shortcuts | ✅ |
 | 4 | Tailored resume + diff + PDF/DOCX export | Deterministic tailoring, optional guarded AI summary | ✅ |
 | 5 | Tailored cover letter | Grounded template, optional guarded AI letter, PDF/DOCX/copy | ✅ |
@@ -108,9 +108,9 @@ No real personal data is used in this repo. `samples/sample_resume.pdf` is a fic
 
 ## Job sources
 
-Public APIs and feeds only, no scraping: Remotive, Arbeitnow and The Muse. A bundled fictional sample feed can be added with `SAMPLE_JOBS=on`; it is off by default. Terms to respect are noted at the top of `server/jobs/sources.js` (attribution and link-back, no heavy polling). A source that is down is reported in the UI and never breaks the search.
+Public APIs and feeds only, no scraping: Remotive, Arbeitnow and Jobicy. A bundled fictional sample feed can be added with `SAMPLE_JOBS=on`; it is off by default, and otherwise only steps in when no live source is configured or every configured source fails. Terms to respect are noted at the top of `server/jobs/sources.js` (attribution and link-back, no heavy polling). A source that is down is reported in the UI and never breaks the search.
 
-**Live status (checked 6 December 2026):** Remotive and Arbeitnow return real postings. The Muse currently refuses requests (HTTP 403/404) and shows as *unavailable* under the Search button. The adapters are also tested against fixtures that follow each API's documented response format.
+**Live status (checked 7 December 2026):** Remotive, Arbeitnow and Jobicy return real postings. The Muse used to be a source but its public API was shut down (HTTP 403/404) and it was replaced with Jobicy. The adapters are also tested against fixtures that follow each API's documented response format.
 
 ## Open questions for the organizers
 

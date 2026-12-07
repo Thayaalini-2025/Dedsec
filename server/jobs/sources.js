@@ -1,7 +1,8 @@
 // Job sources. Public APIs only, no scraping. Check each source's terms before shipping:
 //  - Remotive:  https://github.com/remotive-com/remote-jobs-api  (attribute + link back; data is delayed, don't poll often)
 //  - Arbeitnow: https://www.arbeitnow.com/api/job-board-api       (free, no key, link back to the posting)
-//  - The Muse:  https://www.themuse.com/developers/api/v2         (free public tier, link back)
+//  - Jobicy:    https://jobi.cy/apidocs                           (free, no key; credit Jobicy with a link and keep job buttons pointing at the original posting)
+// The Muse used to be a source too, but its public API was shut down in Nov 2026 (403/404 on /api/public/*).
 // Every adapter takes an injected `fetch` so it can be tested without a network.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,15 +43,16 @@ export const arbeitnow = {
   },
 };
 
-export const themuse = {
-  name: 'The Muse',
-  async fetch(_q, fetchFn) {
-    const d = await getJson(fetchFn, 'https://www.themuse.com/api/public/jobs?page=1');
-    return (d.results || []).map(j => makeJob({
-      source: 'themuse', sourceId: j.id, title: j.name, company: j.company?.name,
-      location: (j.locations || []).map(l => l.name).join('; '),
-      description: j.contents, url: j.refs?.landing_page, postedAt: j.publication_date,
-      tags: (j.categories || []).map(c => c.name),
+export const jobicy = {
+  name: 'Jobicy',
+  async fetch(q, fetchFn) {
+    const url = `https://jobicy.com/api/v2/remote-jobs?count=50${q.query ? `&tag=${encodeURIComponent(q.query)}` : ''}`;
+    const d = await getJson(fetchFn, url);
+    return (d.jobs || []).map(j => makeJob({
+      source: 'jobicy', sourceId: j.id, title: j.jobTitle, company: j.companyName,
+      location: j.jobGeo || 'Remote', workMode: 'remote',
+      description: j.jobDescription, url: j.url,
+      postedAt: j.pubDate, tags: [...(j.jobIndustry || []), ...(j.jobType || [])].filter(Boolean),
     }));
   },
 };
@@ -64,5 +66,5 @@ export const sample = {
   },
 };
 
-export const LIVE = [remotive, arbeitnow, themuse];
-export const ALL = { remotive, arbeitnow, themuse, sample };
+export const LIVE = [remotive, arbeitnow, jobicy];
+export const ALL = { remotive, arbeitnow, jobicy, sample };
