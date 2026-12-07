@@ -4,6 +4,8 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 
 > Built for the ILMUCode hackathon (Build Week, 1–8 December 2026).
 
+**Live app: https://dedsec.up.railway.app/** (click *Use the sample resume* to try it without uploading anything)
+
 ## The loop
 
 1. **Set up once**: upload a resume, optionally set filters.
@@ -39,7 +41,7 @@ Each feature lands as one commit (see `git log`).
 
 ## Tech
 
-- **Backend**: Node.js 20+, Express, plain JSON file store (`data/store.json`, git-ignored).
+- **Backend**: Node.js 22.13+ (required by `pdfjs-dist`), Express, plain JSON file store (`data/store.json`, git-ignored).
 - **Frontend**: dependency-free ES modules, no build step. Light and dark themes.
 - **Parsing / export**: `pdfjs-dist`, `mammoth` (DOCX in), `pdfkit` and `docx` (out).
 - **AI**: any OpenAI-compatible chat endpoint, set by environment variables (see below). Without one, the app uses a deterministic rule-based fallback so the whole loop still works offline. It is stricter, not smarter.
@@ -51,6 +53,15 @@ npm install
 npm start          # http://localhost:3000
 npm test
 ```
+
+### Deploy (Railway)
+
+The live app runs on [Railway](https://railway.com) at https://dedsec.up.railway.app/.
+
+1. **New Project → Deploy from GitHub repo**, using the repository root. Railway runs `npm start` and picks the Node version from `engines` in `package.json`.
+2. Attach a **Volume** mounted at `/data`, so data survives redeploys.
+3. Set `JSC_STORE=/data/store.json` (each visitor's data is saved under `/data/sessions/`), plus the optional `LLM_*` variables below.
+4. **Settings → Networking → Generate Domain**. Health check path: `/api/health`.
 
 Optional configuration (environment variables):
 
