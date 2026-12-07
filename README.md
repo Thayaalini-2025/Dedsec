@@ -46,7 +46,7 @@ Each feature lands as one commit (see `git log`).
 - **Parsing / export**: `pdfjs-dist`, `mammoth` (DOCX in), `pdfkit` and `docx` (out).
 - **AI**: any OpenAI-compatible chat endpoint, set by environment variables (see below). Without one, the app uses a deterministic rule-based fallback so the whole loop still works offline. It is stricter, not smarter.
 
-## Run it
+## Run locally (development)
 
 ```bash
 npm install

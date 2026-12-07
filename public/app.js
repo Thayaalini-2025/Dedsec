@@ -3,12 +3,13 @@ import * as views from './views.js';
 
 const titles = { profile: 'Profile', shortlist: 'Shortlist', review: 'Review queue', apps: 'Applications', learned: 'What I’ve learned' };
 
-export async function go(v) {
+// opts are passed to the view, e.g. go('shortlist', { autoSearch: true })
+export async function go(v, opts = {}) {
   $$('.view').forEach(e => e.classList.toggle('on', e.id === v));
   $$('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
   $('#title').textContent = titles[v];
   history.replaceState(null, '', '#' + v);
-  await views[v]($('#' + v), { go });
+  await views[v]($('#' + v), { go, ...opts });
   refreshSummary();
 }
 $$('.nav').forEach(b => b.onclick = () => go(b.dataset.v));

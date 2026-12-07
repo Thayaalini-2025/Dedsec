@@ -45,7 +45,7 @@ function form(p) {
     <div id="exps">${(p.experience || []).map(expCard).join('')}</div>
     <div class="row">
       <button class="btn" id="addrole">Add role</button>
-      <button class="btn primary" id="saveprof">Save profile</button>
+      <button class="btn primary" id="saveprof">Save and find jobs →</button>
       <button class="btn" id="replace">Replace resume</button>
       <button class="btn cancel" id="wipe">Delete all my data</button>
     </div>`;
@@ -72,7 +72,8 @@ export async function profile(el, { go } = {}) {
   }
   el.innerHTML = `<div class="cards">${form(p)}</div>`;
   $('#saveprof').onclick = async () => {
-    try { await api('/profile', { method: 'PUT', json: readForm() }); toast('Profile saved.'); profile(el, { go }); }
+    // Saving is the end of step 1, so move on to step 2: the Shortlist, searching right away if it is empty.
+    try { await api('/profile', { method: 'PUT', json: readForm() }); toast('Profile saved. Finding jobs that match it…'); go('shortlist', { autoSearch: true }); }
     catch (e) { toast(e.message); }
   };
   $('#addrole').onclick = () => {
