@@ -90,6 +90,20 @@ test('one failing source does not break the search; duplicates are merged', asyn
   assert.equal(new Set(out.jobs.map(j => `${j.company}${j.title}`)).size, out.jobs.length);
 });
 
+test('real searches leave out the fictional sample feed unless SAMPLE_JOBS=on', async () => {
+  const fetchFn = fakeFetch({ 'remotive.com': REMOTIVE });
+  const profile = { experience: [{ title: 'Analyst' }] };
+  const names = out => out.status.map(s => s.name);
+  try {
+    delete process.env.SAMPLE_JOBS;
+    const real = await searchJobs(profile, {}, { fetchFn, sources: [remotive] });
+    assert.deepEqual(names(real), ['Remotive']);
+    assert.ok(real.jobs.every(j => j.source !== 'sample'));
+    process.env.SAMPLE_JOBS = 'on';
+    assert.deepEqual(names(await searchJobs(profile, {}, { fetchFn, sources: [remotive] })), ['Remotive', 'Sample feed']);
+  } finally { delete process.env.SAMPLE_JOBS; }
+});
+
 test('search API requires a profile, saves filters and keeps Interested jobs', async () => {
   const s = createApp({ searchOptions: { sources: [] } }).listen(0);
   const base = `http://localhost:${s.address().port}/api`;

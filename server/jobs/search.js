@@ -53,7 +53,9 @@ export function dedupe(jobs) {
   return [...seen.values()];
 }
 
-export async function searchJobs(profile, filters = {}, { fetchFn = fetch, sources = LIVE, withSample = true } = {}) {
+// Real postings only by default. The fictional sample feed (example.com links) is opt-in with SAMPLE_JOBS=on,
+// e.g. for offline development, and is also used when no live source is given (tests).
+export async function searchJobs(profile, filters = {}, { fetchFn = fetch, sources = LIVE, withSample = process.env.SAMPLE_JOBS === 'on' } = {}) {
   const query = deriveQuery(profile, filters);
   const terms = queryTerms(query);
   const list = withSample || !sources.length ? [...sources, sample] : sources;

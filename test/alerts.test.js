@@ -111,6 +111,25 @@ test('a scheduled run per session: due session gets alerts, and running twice st
   });
 });
 
+test('the background scheduler runs a due session on its own', async () => {
+  const { startScheduler } = await import('../server/app.js');
+  const { allSessions } = await import('../server/store.js');
+  const id = newSessionId();
+  runWithSession(id, () => {
+    reset();
+    const db = get();
+    db.profile = { name: 'T', experience: [{ title: 'Product Analyst', start: '2020', end: 'present', bullets: [] }], skills: [], education: [] };
+    db.schedule = { ...defaultSchedule(), enabled: true };
+  });
+  const sched = startScheduler({ searchOptions: options, intervalMs: 20, dbs: allSessions });
+  try {
+    for (let i = 0; i < 50 && !allSessions.get(id).schedule.lastRunAt; i++) await new Promise(r => setTimeout(r, 20));
+    const db = allSessions.get(id);
+    assert.ok(db.schedule.lastRunAt, 'scheduled search never ran');
+    assert.equal(db.alerts.length, 1);
+  } finally { sched.stop(); }
+});
+
 test('offered intervals are the documented set', () => {
   assert.deepEqual(INTERVALS, [6, 12, 24, 48, 168]);
 });

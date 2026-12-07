@@ -9,7 +9,7 @@ import { applicationsRouter } from './routes/applications.js';
 import { alertsRouter } from './routes/alerts.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { runWithSession, newSessionId, validSessionId } from './store.js';
-import { defaultSchedule, isDue } from './alerts.js';
+import { defaultSchedule, isDue, runAlertCheck } from './alerts.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -29,7 +29,7 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 | # | Feature | Level built | Status |
 |---|---------|-------------|--------|
 | 1 | Resume upload and profile (PDF/DOCX) | Parse, check and correct | ✅ |
-| 2 | Automated job search with filters | Remotive, Arbeitnow, The Muse + offline sample feed | ✅ |
+| 2 | Automated job search with filters | Remotive, Arbeitnow, The Muse (+ optional fictional sample feed) | ✅ |
 | 3 | Shortlist with match score | Explainable deterministic score, one-click decisions, keyboard shortcuts | ✅ |
 | 4 | Tailored resume + diff + PDF/DOCX export | Deterministic tailoring, optional guarded AI summary | ✅ |
 | 5 | Tailored cover letter | Grounded template, optional guarded AI letter, PDF/DOCX/copy | ✅ |
@@ -73,18 +73,22 @@ Optional configuration (environment variables):
 | `PORT` | Port to listen on (default 3000) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | OpenAI-compatible endpoint for generation. Leave unset for the offline fallback. |
 | `JSC_STORE` | Path of the JSON store (default `data/store.json`) |
+| `SAMPLE_JOBS` | `on` adds the 15 fictional sample jobs (`example.com` links) to search results, e.g. for offline development. Off by default, so searches return real postings only. |
 
 ### Connecting a model
 
 The AI layer is one adapter, `server/llm.js`, and speaks to any OpenAI-compatible chat endpoint:
 
 ```bash
-# ILMU (or any OpenAI-compatible provider)
-export LLM_BASE_URL="https://<your-provider>/v1"
+# ILMU (or any OpenAI-compatible provider). List the model IDs your key can use:
+#   curl https://api.ilmu.ai/v1/models -H "Authorization: Bearer $LLM_API_KEY"
+export LLM_BASE_URL="https://api.ilmu.ai/v1"
 export LLM_API_KEY="sk-your-key-here"
-export LLM_MODEL="your-model-name"
+export LLM_MODEL="ilmu-mini-v3.3"
 npm start
 ```
+
+On Railway, add the same three variables under the service's **Variables** tab instead of `export`. Never commit the key.
 
 With no key set, `chat()` returns `null` and every caller falls back to its deterministic path, so nothing breaks. Once set, every generated summary, cover letter, "why here" answer and story draft must pass the truthfulness guard (see below) or it is discarded and the safe version is used.
 
@@ -104,9 +108,9 @@ No real personal data is used in this repo. `samples/sample_resume.pdf` is a fic
 
 ## Job sources
 
-Public APIs and feeds only, no scraping: Remotive, Arbeitnow and The Muse, plus a bundled fictional sample feed. Terms to respect are noted at the top of `server/jobs/sources.js` (attribution and link-back, no heavy polling). A source that is down is reported in the UI and never breaks the search.
+Public APIs and feeds only, no scraping: Remotive, Arbeitnow and The Muse. A bundled fictional sample feed can be added with `SAMPLE_JOBS=on`; it is off by default. Terms to respect are noted at the top of `server/jobs/sources.js` (attribution and link-back, no heavy polling). A source that is down is reported in the UI and never breaks the search.
 
-**Not yet verified against the live APIs.** The development sandbox could not reach them, so the adapters are tested against fixtures that follow each API's documented response format. Run one real search before the demo and check the source status line under the Search button.
+**Live status (checked 6 December 2026):** Remotive and Arbeitnow return real postings. The Muse currently refuses requests (HTTP 403/404) and shows as *unavailable* under the Search button. The adapters are also tested against fixtures that follow each API's documented response format.
 
 ## Open questions for the organizers
 
