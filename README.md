@@ -47,7 +47,6 @@ Each feature lands as one commit (see `git log`).
 ## Run it
 
 ```bash
-cd job-search-command-center
 npm install
 npm start          # http://localhost:3000
 npm test
