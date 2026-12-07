@@ -10,23 +10,29 @@
 <body>
 <aside>
   <div class="brand">Command Center</div>
-  <button class="nav" data-v="profile" aria-current="true">Profile</button>
+  <button class="nav" data-v="workspace" aria-current="true">Workspace</button>
+  <button class="nav" data-v="dashboard">Dashboard</button>
+  <button class="nav" data-v="profile">Profile</button>
   <button class="nav" data-v="shortlist">Shortlist <span class="badge" id="b-shortlist" hidden></span></button>
   <button class="nav" data-v="review">Review queue <span class="badge" id="b-review" hidden></span></button>
   <button class="nav" data-v="apps">Applications</button>
+  <button class="nav" data-v="alerts">Alerts <span class="badge" id="b-alerts" hidden></span></button>
   <button class="nav" data-v="learned">What I’ve learned</button>
   <div class="guard">Nothing is sent without your approval. You press Submit.</div>
 </aside>
 <main>
   <header>
-    <h1 id="title">Profile</h1>
+    <h1 id="title">Workspace</h1>
     <div class="pipe" id="pipe"></div>
     <button class="btn" id="theme">Dark mode</button>
   </header>
-  <section class="view on" id="profile"></section>
+  <section class="view on" id="workspace"></section>
+  <section class="view" id="dashboard"></section>
+  <section class="view" id="profile"></section>
   <section class="view" id="shortlist"></section>
   <section class="view" id="review"></section>
   <section class="view" id="apps"></section>
+  <section class="view" id="alerts"></section>
   <section class="view" id="learned"></section>
 </main>
 <div class="toast" id="toast"><span id="tmsg"></span></div>

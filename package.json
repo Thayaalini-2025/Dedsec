@@ -4,7 +4,7 @@
   "description": "Prepare job applications for review. You press Submit.",
   "main": "index.js",
   "scripts": {
-    "test": "node --test 'test/*.test.js'",
+    "test": "node --test test/*.test.js",
     "start": "node server/index.js",
     "eval-truth": "node scripts/eval-truth.js"
   },

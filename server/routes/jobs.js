@@ -72,6 +72,7 @@ export function jobsRouter(searchOptions = {}) {
       shortlist: undecided, interested,
       preparing: 0, awaitingReview: open.length,
       applied: db.applications.length,
+      unseenAlerts: db.alerts.filter(a => !a.seen).length,
     });
   });
 

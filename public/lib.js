@@ -9,6 +9,7 @@ export async function refreshSummary() {
     const set = (id, n) => { const b = $(id); b.textContent = n; b.hidden = !n; };
     set('#b-shortlist', s.shortlist);
     set('#b-review', s.awaitingReview);
+    set('#b-alerts', s.unseenAlerts);
     $('#pipe').innerHTML = [`<b>${s.interested}</b> interested`, `<b>${s.awaitingReview}</b> awaiting review`, `<b>${s.applied}</b> applied`]
       .map(t => `<span>${t}</span>`).join('<span>·</span>');
   } catch { /* the sidebar is a convenience; never block the page */ }
