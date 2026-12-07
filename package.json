@@ -4,15 +4,16 @@
   "description": "Prepare job applications for review. You press Submit.",
   "main": "index.js",
   "scripts": {
-    "test": "node --test 'test/*.test.js'",
-    "start": "node server/index.js"
+    "test": "node --test test/*.test.js",
+    "start": "node server/index.js",
+    "eval-truth": "node scripts/eval-truth.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   },
   "dependencies": {
     "docx": "^9.16.2",

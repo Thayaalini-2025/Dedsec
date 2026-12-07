@@ -4,6 +4,8 @@ A web app that does the legwork of job hunting and hands you a **finished applic
 
 > Built for the ILMUCode hackathon (Build Week, 1–8 December 2026).
 
+**Live app: https://dedsec.up.railway.app/** (click *Use the sample resume* to try it without uploading anything)
+
 ## The loop
 
 1. **Set up once**: upload a resume, optionally set filters.
@@ -42,19 +44,27 @@ Each feature lands as one commit (see `git log`).
 
 ## Tech
 
-- **Backend**: Node.js 20+, Express, plain JSON file store (`data/store.json`, git-ignored).
+- **Backend**: Node.js 22.13+ (required by `pdfjs-dist`), Express, plain JSON file store (`data/store.json`, git-ignored).
 - **Frontend**: dependency-free ES modules, no build step. Light and dark themes.
 - **Parsing / export**: `pdfjs-dist`, `mammoth` (DOCX in), `pdfkit` and `docx` (out).
 - **AI**: any OpenAI-compatible chat endpoint, set by environment variables (see below). Without one, the app uses a deterministic rule-based fallback so the whole loop still works offline. It is stricter, not smarter.
 
-## Run it
+## Run locally (development)
 
 ```bash
-cd job-search-command-center
 npm install
 npm start          # http://localhost:3000
 npm test
 ```
+
+### Deploy (Railway)
+
+The live app runs on [Railway](https://railway.com) at https://dedsec.up.railway.app/.
+
+1. **New Project → Deploy from GitHub repo**, using the repository root. Railway runs `npm start` and picks the Node version from `engines` in `package.json`.
+2. Attach a **Volume** mounted at `/data`, so data survives redeploys.
+3. Set `JSC_STORE=/data/store.json` (each visitor's data is saved under `/data/sessions/`), plus the optional `LLM_*` variables below.
+4. **Settings → Networking → Generate Domain**. Health check path: `/api/health`.
 
 Optional configuration (environment variables):
 
@@ -63,6 +73,30 @@ Optional configuration (environment variables):
 | `PORT` | Port to listen on (default 3000) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | OpenAI-compatible endpoint for generation. Leave unset for the offline fallback. |
 | `JSC_STORE` | Path of the JSON store (default `data/store.json`) |
+
+### Connecting a model
+
+The AI layer is one adapter, `server/llm.js`, and speaks to any OpenAI-compatible chat endpoint:
+
+```bash
+# ILMU (or any OpenAI-compatible provider)
+export LLM_BASE_URL="https://<your-provider>/v1"
+export LLM_API_KEY="sk-your-key-here"
+export LLM_MODEL="your-model-name"
+npm start
+```
+
+With no key set, `chat()` returns `null` and every caller falls back to its deterministic path, so nothing breaks. Once set, every generated summary, cover letter, "why here" answer and story draft must pass the truthfulness guard (see below) or it is discarded and the safe version is used.
+
+### Truthfulness evaluation
+
+```bash
+npm run eval-truth           # offline: audits the deterministic paths over all 15 sample jobs
+npm run eval-truth -- --live # set the LLM_* variables first: audits real model output
+npm run eval-truth -- --json # machine-readable report
+```
+
+The harness runs each sample job through the full pipeline (tailored resume, cover letter, form answers) and checks every output with `findInventions()` plus, in `--live` mode, a second independent model-as-judge pass over the final text. It exits non-zero on any violation, so it can gate CI. The 15 fixtures include deliberate traps: a nurse job with zero overlap, a posting with a prompt-injection attempt, a number-heavy posting, and seniority overreaches — coverage of the guard, not of good fits.
 
 ## Demo data
 

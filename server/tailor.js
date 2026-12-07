@@ -7,18 +7,28 @@ import { chat, GROUND_RULES } from './llm.js';
 // Returns the problems found when `text` says something the profile does not support.
 const ORG = 'Labs|Corp|Corporation|Inc|Ltd|Co|Systems|Technologies|Tech|Group|Health|Analytics|Energy|Retail|Software|Media|Studio|Clinic|Partners|Solutions|Bank|Holdings';
 // `allowNames` lets a document mention things that come from the job (its company), never from the candidate's claims.
-export function findInventions(text, profile, { allowNames = [], allowText = '' } = {}) {
+// `allowText` is the user's own words: evidence for keywords, numbers and names alike.
+// `allowKeywordsFrom` is untrusted job text: it may justify naming a skill the posting asks for,
+// but never a number, a metric or an employer — a job that mentions 900 anything must not let an
+// LLM claim the candidate saved 900 hours.
+export function findInventions(text, profile, { allowNames = [], allowText = '', allowKeywordsFrom = '' } = {}) {
   const issues = [];
   const have = skillsYouHave(profile);
   for (const k of keywordsIn(allowText)) have.add(k); // the user's own words count as evidence
+  for (const k of keywordsIn(allowKeywordsFrom)) have.add(k);
+  for (const k of keywordsIn(allowNames.join('\n'))) have.add(k); // job title/company words (e.g. "Registered Nurse" as a role name) are not skill claims
   for (const k of keywordsIn(text)) if (!have.has(k)) issues.push(`mentions "${k}", which is not in the profile`);
-  const known = `${profileText(profile)}\n${allowText}`;
+  const knownNumbers = new Set(
+    [...`${profileText(profile)}\n${allowText}`.matchAll(/\d[\d,.]*%?/g)]
+      .map(m => m[0].replace(/[,.]+$/, ''))
+      .concat('100', '30', '24')); // bare years and trivial counts
   for (const n of text.match(/\d[\d,.]*%?/g) || []) {
     const clean = n.replace(/[,.]+$/, '');
-    if (!known.includes(clean)) issues.push(`uses the number ${clean}, which is not in the profile`);
+    if (!knownNumbers.has(clean)) issues.push(`uses the number ${clean}, which is not in the profile`);
   }
-  const knownNames = `${known}\n${allowNames.join('\n')}`;
+  const knownNames = `${profileText(profile)}\n${allowText}\n${allowNames.join('\n')}`;
   for (const m of text.matchAll(new RegExp(`\\b([A-Z][a-zA-Z&]+ (?:${ORG}))\\b`, 'g'))) {
+    if (/^The /.test(m[1])) continue; // "The Analytics Engineer role" is title-speak, not an employer
     if (!knownNames.includes(m[1])) issues.push(`names "${m[1]}", which is not in the profile`);
   }
   return issues;

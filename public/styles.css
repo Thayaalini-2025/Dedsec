@@ -165,3 +165,4 @@ input.note{min-width:160px;margin:0}
 .pane .fill{height:100%;border-radius:99px;background:var(--muted)}
 .pane .fill.good{background:var(--ok)}
 .pane .fill.no{background:var(--warn)}
+.filters .sep{width:1px;align-self:stretch;background:var(--line);margin:2px 6px}

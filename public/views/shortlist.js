@@ -16,8 +16,7 @@ function filterPanel(f, query) {
     `<button type="button" class="chip${sel.includes(v) ? ' on' : ''}" data-g="${name}" data-v="${v}" aria-pressed="${sel.includes(v)}">${l}</button>`).join('');
   return `<div class="pane fpanel">
     <h4>Search filters · looking for “${esc(query || 'your latest role')}” unless you set keywords</h4>
-    <div class="filters">${chips('workModes', MODES, f.workModes)}</div>
-    <div class="filters">${chips('seniority', LEVELS, f.seniority)}</div>
+    <div class="filters">${chips('workModes', MODES, f.workModes)}<span class="sep" aria-hidden="true"></span>${chips('seniority', LEVELS, f.seniority)}</div>
     <div class="grid3">
       <label>Keywords<input id="q-keywords" value="${esc(f.keywords)}" placeholder="e.g. product analyst"></label>
       <label>Location<input id="q-location" value="${esc(f.location)}" placeholder="e.g. Calgary"></label>
@@ -121,6 +120,8 @@ export async function shortlist(el, ctx) {
     } catch (e) { toast(e.message); }
     btn.disabled = false; btn.textContent = 'Search jobs';
   };
+  // Arriving straight from saving the profile: start the first search instead of showing an empty list.
+  if (ctx.autoSearch && !jobs.length) $('#runsearch').click();
 }
 
 // Keyboard shortcuts work only while the Shortlist is showing and no field has focus.

@@ -45,7 +45,7 @@ function form(p) {
     <div id="exps">${(p.experience || []).map(expCard).join('')}</div>
     <div class="row">
       <button class="btn" id="addrole">Add role</button>
-      <button class="btn primary" id="saveprof">Save profile</button>
+      <button class="btn primary" id="saveprof">Save and find jobs →</button>
       <button class="btn" id="replace">Replace resume</button>
       <button class="btn cancel" id="wipe">Delete all my data</button>
     </div>`;
@@ -72,7 +72,8 @@ export async function profile(el, { go } = {}) {
   }
   el.innerHTML = `<div class="cards">${form(p)}</div>`;
   $('#saveprof').onclick = async () => {
-    try { await api('/profile', { method: 'PUT', json: readForm() }); toast('Profile saved.'); profile(el, { go }); }
+    // Saving is the end of step 1, so move on to step 2: the Shortlist, searching right away if it is empty.
+    try { await api('/profile', { method: 'PUT', json: readForm() }); toast('Profile saved. Finding jobs that match it…'); go('shortlist', { autoSearch: true }); }
     catch (e) { toast(e.message); }
   };
   $('#addrole').onclick = () => {
@@ -82,9 +83,8 @@ export async function profile(el, { go } = {}) {
   $('#replace').onclick = () => { el.innerHTML = `<div class="cards">${uploadCard()}</div>`; bindUpload(el, go); };
   $('#wipe').onclick = async () => {
     if (!confirm('Delete your profile, jobs, applications and everything learned? This cannot be undone.')) return;
-    await api('/data', { method: 'DELETE' });
-    toast('All data deleted.');
-    profile(el, { go });
+    try { await api('/data', { method: 'DELETE' }); toast('All data deleted.'); profile(el, { go }); }
+    catch (e) { toast(e.message); }
   };
 }
 
@@ -103,7 +103,10 @@ function bindUpload(el, go) {
   };
   $('#pick').onclick = () => $('#file').click();
   $('#file').onchange = e => e.target.files[0] && send(e.target.files[0]);
-  $('#sample').onclick = async () => { await api('/profile/sample', { method: 'POST' }); toast('Sample resume loaded.'); profile(el, { go }); };
+  $('#sample').onclick = async () => {
+    try { await api('/profile/sample', { method: 'POST' }); toast('Sample resume loaded.'); profile(el, { go }); }
+    catch (e) { $('#upmsg').textContent = e.message; }
+  };
   const drop = $('#drop');
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
