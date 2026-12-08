@@ -26,7 +26,7 @@ export function factFields(profile) {
   ].map(f => ({ ...f, note: f.note || (f.value ? '' : 'Not found in your profile. Fill in yourself.') }));
 }
 
-function whyHere(profile, job) {
+export function whyHere(profile, job) {
   const have = skillsYouHave(profile);
   const usable = keywordsIn(`${job.title}\n${job.description}`).filter(k => have.has(k)).slice(0, 3);
   const cur = profile.experience?.[0];
@@ -35,11 +35,14 @@ function whyHere(profile, job) {
   return parts.join(' ');
 }
 
-function aboutMe(profile) {
+export function aboutMe(profile) {
   const first = (profile.summary || '').split(/(?<=[.!?])\s+/)[0];
   const cur = profile.experience?.[0];
   return [first, cur?.title ? `Most recently I have worked as ${/^[aeiou]/i.test(cur.title) ? 'an' : 'a'} ${cur.title}${cur.company ? ` at ${cur.company}` : ''}.` : ''].filter(Boolean).join(' ');
 }
+
+// Starter questions shown until the real form's questions are imported (formquestions.js replaces them).
+export const STARTER_QUESTIONS = new Set(['Why do you want to work here?', 'Tell us about yourself.', 'Tell us about a time something went wrong.', 'What are your salary expectations?', 'Are you legally authorized to work in this location?']);
 
 // kind: 'drafted' (written from the profile), 'you' (left to the user), 'story' (needs a real experience)
 export function commonQuestions(profile, job) {
@@ -50,7 +53,7 @@ export function commonQuestions(profile, job) {
     { q: 'Tell us about a time something went wrong.', a: '', kind: 'story', source: null },
     { q: 'What are your salary expectations?', a: '', kind: 'you', source: null, note: `Your call.${salary}` },
     { q: 'Are you legally authorized to work in this location?', a: '', kind: 'you', source: null, note: 'Answer this yourself.' },
-  ].map(x => ({ id: uid('q'), edited: false, ...x }));
+  ].map(x => ({ id: uid('q'), edited: false, starter: true, ...x }));
 }
 
 // A question added from the real form. Sensitive ones are refused; the rest start empty (feature 8 fills from memory).

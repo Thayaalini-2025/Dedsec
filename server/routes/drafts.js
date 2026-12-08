@@ -4,8 +4,8 @@ import { buildDiff, diffWords } from '../tailor.js';
 import { highlightTerms, draftSummary, reviseDraft } from '../drafts.js';
 import { resumeToPdf, resumeToDocx, textToPdf, textToDocx, CONTENT_TYPES, safeName } from '../export.js';
 import { scoreJob } from '../match.js';
-import { factFields, customQuestion, SENSITIVE } from '../answers.js';
-import { fillFromMemory } from '../drafts.js';
+import { factFields, SENSITIVE } from '../answers.js';
+import { fetchGreenhouseQuestions, parseQuestions, importQuestions } from '../formquestions.js';
 import { logApplication } from '../tracker.js';
 import { rememberAnswer, rememberStory, draftFromContext } from '../memory.js';
 
@@ -134,15 +134,46 @@ draftsRouter.put('/drafts/:id/answers/:qid', (req, res) => {
   res.json({ answer: a });
 });
 
-draftsRouter.post('/drafts/:id/questions', (req, res) => {
+// Form answers stay editable after approval: the real form's questions often only show up once you open it
+// from the application sheet. Only a cancelled application is closed.
+const notCancelled = (draft, res) => {
+  if (draft.status !== 'cancelled') return true;
+  res.status(409).json({ error: 'This application was cancelled.' });
+  return false;
+};
+
+// Questions from the real form: { url } (a Greenhouse application link), { text } (questions pasted from
+// any form, one per line) or { q } (one question). Each gets a drafted answer, see formquestions.js.
+draftsRouter.post('/drafts/:id/questions', async (req, res) => {
+  const db = get();
+  const draft = db.drafts.find(d => d.id === req.params.id);
+  if (!draft) return res.status(404).json({ error: 'Application not found.' });
+  if (!notCancelled(draft, res)) return;
+  const { url, text, q } = req.body || {};
+  let questions;
+  if (url) questions = (await fetchGreenhouseQuestions(url)).questions;
+  else if (text) questions = parseQuestions(text);
+  else {
+    const one = String(q || '').trim();
+    if (one.length < 5) return res.status(400).json({ error: 'Type the question as it appears on the form.' });
+    questions = [{ q: one.slice(0, 500) }];
+  }
+  if (!questions.length) return res.status(400).json({ error: 'No questions found. Paste one question per line.' });
+  const job = db.jobs.find(j => j.id === draft.jobId) || {};
+  const items = await importQuestions(draft, questions, { profile: db.profile, job, memory: db.memory }, { replaceStarters: Boolean(url || text) });
+  save();
+  res.json({ added: items.length, answer: items[0] || null, answers: draft.answers });
+});
+
+draftsRouter.delete('/drafts/:id/answers/:qid', (req, res) => {
   const draft = get().drafts.find(d => d.id === req.params.id);
   if (!draft) return res.status(404).json({ error: 'Application not found.' });
-  const q = String(req.body?.q || '').trim();
-  if (q.length < 5) return res.status(400).json({ error: 'Type the question as it appears on the form.' });
-  const item = fillFromMemory(customQuestion(q.slice(0, 500)), get().memory);
-  (draft.answers ||= []).push(item);
+  if (!notCancelled(draft, res)) return;
+  const before = (draft.answers || []).length;
+  draft.answers = (draft.answers || []).filter(a => a.id !== req.params.qid);
+  if (draft.answers.length === before) return res.status(404).json({ error: 'Question not found.' });
   save();
-  res.json({ answer: item });
+  res.json({ answers: draft.answers });
 });
 
 // Ask once: the user gives a little context, the answer is drafted from it, and both are remembered.

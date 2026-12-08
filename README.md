@@ -29,7 +29,7 @@ The Command Center cuts that to **about 2–3 minutes of review per application*
 4. **Prepare.** For each *Interested* job, it writes:
    - a **tailored resume**, with every change shown and exports to PDF/DOCX
    - a **cover letter**
-   - **drafted form answers**
+   - **drafted answers to the real application form's questions.** Paste the application link (Greenhouse forms are read automatically through Greenhouse's public API), or paste the questions from any form. Answers come from your saved answers first, then the AI, then a request for a sentence of real context. Personal facts (visa, salary, notice period, previous employment) and sensitive questions are always left for you.
 5. **Review and revise.** *Approve*, *Request changes* with a short note (for example "make the cover letter shorter"), or *Cancel*. Every version and every note is kept.
 6. **Submit yourself.** An application sheet holds your details and answers, each with a copy button, plus a link to the real application page.
 7. **Track.** Approved applications are logged automatically: company, role, links, date, stage, reply, notes and days idle. You update the stage in one click and can export to CSV.
@@ -49,7 +49,7 @@ The Command Center cuts that to **about 2–3 minutes of review per application*
   - Every generated text passes a **truthfulness guard** (`findInventions()`). Output that adds a skill, number or employer missing from your profile is discarded, and a safe rule-based version is used instead.
   - Without an AI key the whole loop still works, using that rule-based mode.
 - **Hosting:** Railway, with a persistent volume for user data.
-- **Tests:** 75 automated tests (`npm test`), plus a truthfulness evaluation over 15 adversarial sample jobs (`npm run eval-truth`).
+- **Tests:** 83 automated tests (`npm test`), plus a truthfulness evaluation over 15 adversarial sample jobs (`npm run eval-truth`).
 
 ## How to run it locally
 
