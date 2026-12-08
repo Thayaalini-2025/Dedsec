@@ -4,6 +4,12 @@ A web app that does the legwork of a job search: it finds matching jobs, tailors
 
 **Live app: https://dedsec.up.railway.app/** (click *Use the sample resume* to try it without uploading anything)
 
+### Demo video (2 min)
+
+[![Watch the 2-minute demo on YouTube](https://img.youtube.com/vi/P7djA0UzY_U/hqdefault.jpg)](https://youtu.be/P7djA0UzY_U)
+
+[▶ Watch the demo on YouTube](https://youtu.be/P7djA0UzY_U)
+
 > Built by team **DedSec** with **ILMUcode** for the ILMUCode hackathon (Build Week, 1–8 December 2026).
 
 ## Who it's for
@@ -105,10 +111,12 @@ Assets and data:
 
 ## Team DedSec
 
-- Thayaalini A/P Vijayakumar
-- Shafinaz Intan
-- Mousa Alaa Mousa Nejmi
-- Rafia Raida
+| Name | Matric number |
+|---|---|
+| THAYAALINI VIJAYAKUMAR | 24212365 |
+| SHAFINAZ BINTI SHAMSUL | 24088177 |
+| MOUSA ALAA MOUSA NEJMI | 25069878 |
+| RAFIA RAIDA BINTA JASHIM | 24236329 |
 
 ---
 
