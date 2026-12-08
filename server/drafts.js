@@ -22,9 +22,9 @@ export function highlightTerms(job, profile) {
 
 // Builds the next version of a draft. Later features add the cover letter and form answers here.
 // opts carries the knobs the revise loop sets: { length, tone, metrics, instructions, styleRules }.
+// The resume and cover letter don't depend on each other, so with an AI model their calls run at the same time.
 export async function generateVersion(profile, job, { note = null, ...opts } = {}) {
-  const { resume, notes, warnings } = await tailorResume(profile, job, opts);
-  const cover = await writeCover(profile, job, opts);
+  const [{ resume, notes, warnings }, cover] = await Promise.all([tailorResume(profile, job, opts), writeCover(profile, job, opts)]);
   return {
     createdAt: new Date().toISOString(), note, opts, resume, notes,
     cover: { paragraphs: cover.paragraphs, text: cover.text },
@@ -74,10 +74,15 @@ export async function ensureDraft(jobId) {
   const job = db.jobs.find(j => j.id === jobId);
   if (!job || !db.profile) return null;
   const learned = ruleOptions(db.memory);
-  const v = await generateVersion(db.profile, job, learned);
+  // Resume + cover letter and the form answers are independent: generate them in parallel
+  // (form answers live on the draft, not per version).
+  const [v, answers] = await Promise.all([generateVersion(db.profile, job, learned), buildAnswers(db.profile, job)]);
+  // While this ran, the user may have un-marked the job, or a second click may already have made the draft.
+  if (db.decisions[jobId] !== 'interested') return null;
+  const raced = db.drafts.find(d => d.jobId === jobId && d.status !== 'cancelled');
+  if (raced) return raced;
   v.opts = Object.fromEntries(Object.entries(learned).filter(([k]) => !['styleRules', 'banned'].includes(k)));
   if (db.memory.styleRules.length) v.messages = [`Applied what I've learned: ${db.memory.styleRules.map(r => r.text.toLowerCase()).join('; ')}.`];
-  const answers = await buildAnswers(db.profile, job); // form answers live on the draft, not per version
   for (const a of answers) fillFromMemory(a, db.memory);
   const draft = { id: uid('draft'), jobId, status: 'review', createdAt: v.createdAt, versions: [{ n: 1, ...v }], answers };
   db.drafts.push(draft);

@@ -1,154 +1,122 @@
-// Focused 2-column workspace: Applications Queue on the left, Review panel on the right.
-// Runs on mock data so the layout can be evaluated without a configured profile.
-import { esc, toast } from '../lib.js';
+// Workspace: every application you have started, in one place. Left: the queue. Right: the selected
+// application with its real links, what is ready and what is left for you. Real data only: drafts come
+// from jobs you marked Interested, and approved ones from the Applications tracker. Nothing is submitted
+// from here; you press Submit yourself on the employer's site.
+import { esc, api } from '../lib.js';
+import { openDraft } from './review.js';
 
+const FOLLOW_UP_DAYS = 7;
+const CLOSED = ['Offer', 'Rejected'];
 const FILTERS = [
-  { key: 'all', label: 'All', cls: 'all' },
-  { key: 'Ready to Submit', label: 'Ready to Submit', cls: 'ready' },
-  { key: 'Drafting', label: 'Drafting', cls: 'draft' },
-  { key: 'Follow-Up', label: 'Follow-Up', cls: 'follow' },
+  { key: 'all', label: 'All' },
+  { key: 'review', label: 'In review' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'follow', label: 'Follow up' },
 ];
+const state = { filter: 'all', selected: null };
 
-// Realistic mock applications. stage maps to a queue filter.
-const MOCK = [
-  {
-    id: 'mock-1', role: 'Senior Frontend Engineer', company: 'Northwind Health',
-    stage: 'Ready to Submit', location: 'Remote · US', updated: 'Ready 2 days ago',
-    resumeReady: 100, coverReady: 92, answers: 'All 6 form answers drafted',
-    checks: [
-      [true, 'Resume tailored to posting keywords'],
-      [true, 'Cover letter approved (v3)'],
-      [true, 'Salary expectations answer saved'],
-    ],
-    note: 'Posting closes Friday. Referral from Priya — mention her name in the opening line.',
-  },
-  {
-    id: 'mock-2', role: 'Product Engineer, Platform', company: 'Cobalt Systems',
-    stage: 'Ready to Submit', location: 'Hybrid · Boston, MA', updated: 'Ready yesterday',
-    resumeReady: 96, coverReady: 88, answers: '5 of 7 answers drafted',
-    checks: [
-      [true, 'Resume tailored to posting keywords'],
-      [true, 'Cover letter approved (v2)'],
-      [false, 'Add portfolio link to the form before submitting'],
-    ],
-    note: 'Two voluntary self-identification questions left blank on purpose.',
-  },
-  {
-    id: 'mock-3', role: 'Full-Stack Developer', company: 'Lumen Analytics',
-    stage: 'Drafting', location: 'Remote · EU-friendly', updated: 'Drafted 4 hours ago',
-    resumeReady: 84, coverReady: 45, answers: '3 of 5 answers drafted',
-    checks: [
-      [true, 'Resume tailored to posting keywords'],
-      [false, 'Cover letter still in first draft — make it shorter'],
-      [false, 'Story for “tell me about a conflict” not saved yet'],
-    ],
-    note: 'Asked for a version that leans more on the metrics from the Freska project.',
-  },
-  {
-    id: 'mock-4', role: 'Engineering Manager, Web', company: 'Harborline Logistics',
-    stage: 'Drafting', location: 'On-site · Seattle, WA', updated: 'Drafted 2 days ago',
-    resumeReady: 78, coverReady: 60, answers: '4 of 6 answers drafted',
-    checks: [
-      [false, 'Move the team-lead bullets up in the resume'],
-      [true, 'Cover letter approved (v1)'],
-      [false, 'Add the certification dates to your details'],
-    ],
-    note: 'Hiring manager posted on LinkedIn last week — warm intro possible via Ali.',
-  },
-  {
-    id: 'mock-5', role: 'Senior Software Engineer', company: 'Vela Financial',
-    stage: 'Follow-Up', location: 'Hybrid · Austin, TX', updated: 'Applied 9 days ago',
-    resumeReady: 100, coverReady: 100, answers: 'Submitted',
-    checks: [
-      [true, 'Application submitted (v4)'],
-      [false, 'No reply yet — send a short follow-up email'],
-      [true, 'Thank-you note sent after the recruiter screen'],
-    ],
-    note: 'Recruiter said decisions land mid-month. Keep the follow-up to three sentences.',
-  },
-];
+// One queue item per draft that is not cancelled, joined with its tracker entry once approved.
+function buildItems(drafts, applications) {
+  const byDraft = new Map(applications.map(a => [a.draftId, a]));
+  return drafts.filter(d => d.status !== 'cancelled').map(d => {
+    const app = byDraft.get(d.id) || null;
+    let group = 'review';
+    if (d.status === 'approved') group = app && !app.reply && !CLOSED.includes(app.stage) && app.daysIdle >= FOLLOW_UP_DAYS ? 'follow' : 'approved';
+    return { ...d, app, group };
+  }).sort((a, b) => (b.app?.appliedAt || b.createdAt).localeCompare(a.app?.appliedAt || a.createdAt));
+}
 
-const state = { filter: 'all', selected: 'mock-1' };
+const fmt = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const pill = it => {
+  if (it.group === 'review') return '<span class="pill draft">In review</span>';
+  if (it.group === 'follow') return '<span class="pill follow">Follow up</span>';
+  return `<span class="pill ready">${esc(it.app?.stage || 'Approved')}</span>`;
+};
+const when = it => it.app
+  ? `Applied ${fmt(it.app.appliedAt)} · ${it.app.daysIdle} day${it.app.daysIdle === 1 ? '' : 's'} idle${it.app.reply ? ' · reply in' : ''}`
+  : `Started ${fmt(it.createdAt)} · ${it.versions} version${it.versions === 1 ? '' : 's'}`;
 
-const pillCls = s => ({ 'Ready to Submit': 'ready', Drafting: 'draft', 'Follow-Up': 'follow' }[s] || 'all');
-
-function queueList() {
-  const apps = state.filter === 'all' ? MOCK : MOCK.filter(a => a.stage === state.filter);
-  if (!apps.length) return `<p class="ws-empty">Nothing in this queue right now.</p>`;
-  return `<div class="ws-list">${apps.map(a => `
-    <button class="ws-item" data-id="${esc(a.id)}" aria-current="${a.id === state.selected}">
-      <span class="t">${esc(a.role)}</span>
-      <span class="m">${esc(a.company)} · ${esc(a.location)}</span>
-      <span class="fr"><span class="pill ${pillCls(a.stage)}">${esc(a.stage)}</span><span class="m">${esc(a.updated)}</span></span>
+function queue(items) {
+  const shown = state.filter === 'all' ? items : items.filter(i => i.group === state.filter);
+  if (!shown.length) return '<p class="ws-empty">Nothing in this list right now.</p>';
+  return `<div class="ws-list">${shown.map(it => `
+    <button class="ws-item" data-id="${esc(it.id)}" aria-current="${it.id === state.selected}">
+      <span class="t">${esc(it.title || 'Untitled role')}</span>
+      <span class="m">${esc(it.company || '')}</span>
+      <span class="fr">${pill(it)}<span class="m">${esc(when(it))}</span></span>
     </button>`).join('')}</div>`;
 }
 
-function reviewPanel() {
-  const a = MOCK.find(x => x.id === state.selected);
-  if (!a) return `<div class="ws-panel"><p class="ws-empty">Select an application to review it.</p></div>`;
-  const overall = Math.round((a.resumeReady * 2 + a.coverReady) / 3);
-  const ready = a.stage === 'Ready to Submit';
-  const row = (label, v) => `
-    <div class="r"><span class="rl"><b>${esc(label)}</b><span class="m">${v}%</span></span>
-      <span class="track"><span class="fill ${v >= 90 ? 'good' : v >= 70 ? 'mid' : ''}" style="width:${v}%"></span></span></div>`;
+function panel(it, d) {
+  const answers = d.answers || [];
+  const drafted = answers.filter(a => a.a && a.a.trim()).length;
+  const yours = answers.filter(a => !(a.a && a.a.trim())).map(a => a.q);
+  const check = (ok, text) => `<span><span class="ck${ok ? '' : ' no'}">${ok ? '✓' : '!'}</span>${esc(text)}</span>`;
+  const checks = [
+    check(true, `Tailored resume ready (version ${d.version.n})`),
+    check(true, 'Cover letter ready'),
+    check(yours.length === 0, `${drafted} of ${answers.length} form answers drafted${yours.length ? ` · left for you: ${yours.join(' · ')}` : ''}`),
+    it.app ? check(true, `Approved and logged on ${fmt(it.app.appliedAt)}`) : check(false, 'Not approved yet'),
+  ];
+  if (it.app) checks.push(check(it.app.reply, it.app.reply ? 'Reply received' : `No reply yet${it.group === 'follow' ? ` after ${it.app.daysIdle} days. Consider a short follow-up.` : ''}`));
+  const job = d.job || {};
+  const links = [
+    job.url && `<a href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">View posting</a>`,
+    it.app?.applicationUrl && `<a href="${esc(it.app.applicationUrl)}" target="_blank" rel="noopener noreferrer">Open application page</a>`,
+  ].filter(Boolean).join(' · ');
+  const warn = (d.version.warnings || []).map(w => `<p class="ws-note">${esc(w)}</p>`).join('');
   return `<div class="ws-panel">
     <div class="ws-head">
-      <div><h3>${esc(a.role)}</h3><p class="sub">${esc(a.company)} · ${esc(a.location)}</p></div>
-      <span class="pill ${pillCls(a.stage)}">${esc(a.stage)}</span>
+      <div><h3>${esc(job.title || it.title || '')}</h3><p class="sub">${esc([job.company || it.company, job.location].filter(Boolean).join(' · '))}</p>
+        ${links ? `<p class="sub" style="margin-top:6px">${links}</p>` : ''}</div>
+      ${pill(it)}
     </div>
-    <div class="readiness">
-      ${row('Tailored resume', a.resumeReady)}
-      ${row('Cover letter', a.coverReady)}
-      ${row('Form answers', a.answers.startsWith('Submitted') ? 100 : /All /.test(a.answers) ? 90 : 60)}
-    </div>
-    <p class="m" style="margin:0 0 14px;font-size:13px">${esc(a.answers)}</p>
-    <div class="checks-ws">${a.checks.map(([ok, t]) =>
-      `<span><span class="ck${ok ? '' : ' no'}">${ok ? '✓' : '!'}</span>${esc(t)}</span>`).join('')}</div>
-    ${a.note ? `<p class="ws-note">${esc(a.note)}</p>` : ''}
+    <div class="checks-ws">${checks.join('')}</div>
+    ${it.app?.notes ? `<p class="ws-note">Your note: ${esc(it.app.notes)}</p>` : ''}
+    ${warn}
     <div class="ws-actions">
-      ${ready
-        ? `<button class="btn primary" data-act="submit">Mark Ready &amp; Submit</button>`
-        : `<button class="btn primary" data-act="ready">Mark Ready</button>`}
-      <button class="btn" data-act="docs">Open documents</button>
+      ${it.app
+        ? `<button class="btn primary" data-act="sheet">Open application sheet</button><button class="btn" data-act="apps">Update stage</button>`
+        : `<button class="btn primary" data-act="review">Review and approve</button>`}
     </div>
-    <p class="ws-note">Nothing is sent automatically — Submit always asks you to confirm first.</p>
+    <p class="ws-note">Nothing is sent from here. You submit on the employer's site yourself.</p>
   </div>`;
 }
 
-export async function workspace(el) {
-  const counts = f => f === 'all' ? MOCK.length : MOCK.filter(a => a.stage === f).length;
+export async function workspace(el, ctx = {}) {
+  const [{ profile }, { drafts }, { applications }] = await Promise.all([api('/profile'), api('/drafts'), api('/applications')]);
+  const items = buildItems(drafts, applications);
+  if (!items.length) {
+    el.innerHTML = `<div class="pane"><b>No applications yet.</b>
+      <p class="meta" style="margin:4px 0 0">${profile ? 'Mark a job Interested in the Shortlist and its tailored application appears here.' : 'Upload your resume first, then search for jobs.'}</p>
+      <button class="btn primary" id="ws-start" style="margin-top:12px">${profile ? 'Go to Shortlist' : 'Go to Profile'}</button></div>`;
+    el.querySelector('#ws-start').onclick = () => ctx.go(profile ? 'shortlist' : 'profile');
+    return;
+  }
+  const visible = state.filter === 'all' ? items : items.filter(i => i.group === state.filter);
+  if (!visible.some(i => i.id === state.selected)) state.selected = visible[0]?.id || null;
+  const sel = items.find(i => i.id === state.selected);
+  let right = '<div class="ws-panel"><p class="ws-empty">Select an application.</p></div>';
+  if (sel) {
+    try { right = panel(sel, await api(`/drafts/${encodeURIComponent(sel.id)}`)); }
+    catch (e) { right = `<div class="ws-panel"><p class="ws-empty">${esc(e.message)}</p></div>`; }
+  }
+  const count = k => k === 'all' ? items.length : items.filter(i => i.group === k).length;
   el.innerHTML = `<div class="ws">
     <div class="ws-queue">
       <div class="filters" style="margin-bottom:16px">${FILTERS.map(f =>
-        `<button class="chip${state.filter === f.key ? ' on' : ''}" data-f="${esc(f.key)}">
-          ${esc(f.label)} · ${counts(f.key)}</button>`).join('')}</div>
-      ${queueList()}
+        `<button class="chip${state.filter === f.key ? ' on' : ''}" data-f="${f.key}">${esc(f.label)} · ${count(f.key)}</button>`).join('')}</div>
+      ${queue(items)}
     </div>
-    <div class="ws-detail">${reviewPanel()}</div>
+    <div class="ws-detail">${right}</div>
   </div>`;
 
-  const q = sel => [...el.querySelectorAll(sel)];
-  q('[data-f]').forEach(b => b.onclick = () => {
-    state.filter = b.dataset.f;
-    const stillVisible = state.filter === 'all' || MOCK.some(a => a.id === state.selected && a.stage === state.filter);
-    if (!stillVisible) state.selected = (MOCK.find(a => a.stage === state.filter) || MOCK[0]).id;
-    workspace(el);
-  });
-  q('.ws-item').forEach(b => b.onclick = () => { state.selected = b.dataset.id; workspace(el); });
+  const q = s => [...el.querySelectorAll(s)];
+  q('[data-f]').forEach(b => b.onclick = () => { state.filter = b.dataset.f; workspace(el, ctx); });
+  q('.ws-item').forEach(b => b.onclick = () => { state.selected = b.dataset.id; workspace(el, ctx); });
   q('[data-act]').forEach(b => b.onclick = () => {
-    const a = MOCK.find(x => x.id === state.selected);
-    if (b.dataset.act === 'ready') {
-      a.stage = 'Ready to Submit';
-      toast(`${a.role} marked ready to submit.`);
-      workspace(el);
-    } else if (b.dataset.act === 'submit') {
-      if (confirm(`Submit the application for ${a.role} at ${a.company}?`)) {
-        a.stage = 'Follow-Up';
-        toast(`Submitted. ${a.company} application moved to Follow-Up.`);
-        workspace(el);
-      }
-    } else {
-      toast('Mock data — the full document viewer lives in the Review queue.');
-    }
+    if (b.dataset.act === 'apps') return ctx.go('apps');
+    openDraft(state.selected); // the Review page shows the draft, or the application sheet once approved
+    ctx.go('review');
   });
 }

@@ -131,6 +131,35 @@ test('Interested creates a draft; exports download; un-marking discards it', asy
   } finally { s.close(); }
 });
 
+test('with an AI model, an Interested click runs its model calls in parallel, and un-marking mid-way leaves no draft', async () => {
+  process.env.LLM_BASE_URL = 'http://llm.test';
+  process.env.LLM_MODEL = 'm';
+  const realFetch = globalThis.fetch;
+  let inFlight = 0, maxInFlight = 0;
+  // Only the fake model is slow; calls to the local test server go through untouched.
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).startsWith('http://llm.test')) return realFetch(url, opts);
+    inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise(r => setTimeout(r, 150));
+    inFlight--;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Product analyst with 6 years of experience in SQL.' } }] }) };
+  };
+  const s = createApp({ searchOptions: { sources: [] } }).listen(0);
+  const base = `http://localhost:${s.address().port}/api`;
+  const call = (p, b, m = 'POST') => realFetch(base + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+  try {
+    await call('/profile/sample');
+    const { jobs: found } = await (await call('/search')).json();
+    const id = encodeURIComponent(found.find(j => j.id === 'sample:nw-1').id);
+    const slow = call(`/jobs/${id}/decision`, { decision: 'interested' }, 'PUT');
+    await new Promise(r => setTimeout(r, 50)); // generation is under way...
+    await call(`/jobs/${id}/decision`, { decision: null }, 'PUT'); // ...and the user un-marks the job
+    await slow;
+    assert.ok(maxInFlight >= 2, `model calls ran one at a time (max in flight: ${maxInFlight})`);
+    assert.equal((await (await call('/drafts', null, 'GET')).json()).drafts.length, 0);
+  } finally { s.close(); globalThis.fetch = realFetch; delete process.env.LLM_BASE_URL; delete process.env.LLM_MODEL; }
+});
+
 // ---------- feature 5: cover letter ----------
 const { coverDeterministic, coverText, writeCover, wordCount } = await import('../server/cover.js');
 const { generateVersion } = await import('../server/drafts.js');

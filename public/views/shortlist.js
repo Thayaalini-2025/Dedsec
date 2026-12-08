@@ -71,12 +71,19 @@ async function decide(card, want) {
   const yes = card.querySelector('.yes'), no = card.querySelector('.no');
   const cur = yes.getAttribute('aria-pressed') === 'true' ? 'interested' : no.getAttribute('aria-pressed') === 'true' ? 'not_interested' : null;
   const next = cur === want ? null : want; // pressing the same button again clears the choice
-  await api(`/jobs/${encodeURIComponent(card.dataset.id)}/decision`, { method: 'PUT', json: { decision: next } });
-  yes.setAttribute('aria-pressed', next === 'interested');
-  no.setAttribute('aria-pressed', next === 'not_interested');
-  card.classList.toggle('dim', next === 'not_interested');
-  if (next === 'interested') toast('Marked interested. Its application is in your Review queue.');
-  refreshSummary();
+  // Show the choice immediately; preparing the application can take a few seconds with an AI model.
+  const show = d => {
+    yes.setAttribute('aria-pressed', d === 'interested');
+    no.setAttribute('aria-pressed', d === 'not_interested');
+    card.classList.toggle('dim', d === 'not_interested');
+  };
+  show(next);
+  if (next === 'interested') { yes.textContent = 'Preparing…'; toast('Preparing your tailored resume, cover letter and answers…'); }
+  try {
+    await api(`/jobs/${encodeURIComponent(card.dataset.id)}/decision`, { method: 'PUT', json: { decision: next } });
+    if (next === 'interested') toast('Ready. Its application is in your Review queue.');
+  } catch (e) { show(cur); throw e; } // put the buttons back if the server refused
+  finally { yes.textContent = 'Interested'; refreshSummary(); }
 }
 
 function renderJobs(jobs) {
